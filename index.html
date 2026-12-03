@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stock Order Review Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clerical work tool for order staff; plain words, no decoration
+   IDEA: a stockroom order slip on a clipboard: queue on the left of the day, slip in focus
+   PICTURE: the working queue and the order slip themselves
+   COLOUR and TYPE: navy #17365D from the group's portfolio, pale blue fields, coral only for blocked; Inter
+   LAYOUT: top bar with "signed in as", then one main column; review screen = slip + decision panel */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f6f9,#0f1722);--card:light-dark(#ffffff,#172233);--ink:light-dark(#14202e,#e8eef6);
+ --mute:light-dark(#5b6675,#9fb0c4);--line:light-dark(#d5dce6,#2b3a50);--navy:#17365D;--pale:light-dark(#dce6f2,#1f3350);
+ --ok:light-dark(#1d6b3a,#7fd39b);--okbg:light-dark(#e6f4ea,#173326);--bad:light-dark(#a8321e,#ff9b86);--badbg:light-dark(#fdecea,#3a1d18);
+ --warnbg:light-dark(#fff6dd,#3a3115);--focus:#2f7de1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.skip{position:absolute;left:-999px;top:8px;background:#fff;color:#000;padding:8px 12px;z-index:9}.skip:focus{left:8px}
+header{background:var(--navy);color:#fff;padding:12px max(4vw,16px);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+header h1{font-size:18px;margin:0;font-weight:700}
+header .who{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header label{font-size:14px}
+select,input[type=text]{font:inherit;font-size:16px;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+header select{border-color:#ffffff66}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--navy);background:var(--card);color:var(--ink);cursor:pointer}
+button.primary{background:var(--navy);color:#fff}
+button.danger{border-color:var(--bad);color:var(--bad)}
+button:disabled{opacity:.45;cursor:not-allowed}
+header button{background:transparent;color:#fff;border-color:#ffffff99}
+.note{background:var(--pale);padding:8px max(4vw,16px);font-size:14px}
+main{max-width:1100px;margin:0 auto;padding:24px max(4vw,16px) 56px}
+h2{font-size:28px;line-height:1.15;margin:0 0 6px}
+h3{font-size:18px;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:0 0 18px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap}
+.chip{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;background:var(--pale);white-space:nowrap}
+.chip.Confirmed{background:var(--okbg);color:var(--ok)}.chip.Rejected,.chip.Cancelled{background:var(--badbg);color:var(--bad)}.chip.Awaiting{background:var(--warnbg)}
+.line-ok{color:var(--ok);font-weight:600;white-space:nowrap}.line-short{color:var(--bad);font-weight:700;white-space:nowrap}
+tr.short td{background:var(--badbg)}
+.msg{border-radius:10px;padding:14px 16px;margin:0 0 18px;border:2px solid}
+.msg.error{background:var(--badbg);border-color:var(--bad)}.msg.success{background:var(--okbg);border-color:var(--ok)}.msg.info{background:var(--warnbg);border-color:#c9a227}
+.msg h3{margin:0 0 4px;font-size:17px}.msg ul{margin:6px 0 0;padding-left:20px}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px;margin:0 0 14px}
+.meta div span{display:block;font-size:13px;color:var(--mute)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px}.field label{font-size:14px;font-weight:600}
+.err{color:var(--bad);font-size:14px;font-weight:600}
+.history li{margin:0 0 4px;font-size:14px}
+fieldset{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 12px}
+legend{font-weight:600;padding:0 4px}
+.radio{display:flex;gap:10px;align-items:center;min-height:40px}
+.radio input{width:20px;height:20px}
+details.guide{margin:0 0 18px}details.guide summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.small{font-size:14px;color:var(--mute)}
+.scroll{overflow-x:auto}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}h2{font-size:24px}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header>
+  <h1>Stock Maintenance Pilot</h1>
+  <div class="who">
+    <label for="who">Signed in as</label>
+    <select id="who">
+      <option value="dana">Dana Cruz (Order Staff)</option>
+      <option value="eli">Eli Ramos (Order Staff)</option>
+      <option value="ben">Ben Lim (Customer)</option>
+      <option value="ana">Ana Reyes (Customer)</option>
+    </select>
+    <button id="reset" type="button">Reset demo</button>
+  </div>
+</header>
+<div class="note">IT309 F2 prototype, Section 3B Group 01. Every person, product and order here is synthetic; nothing is saved outside this page.</div>
+<main id="main" tabindex="-1"></main>
+<script>
+{
+/* ---------- Record Repository (synthetic data) ---------- */
+const USERS={dana:{id:'S-01',name:'Dana Cruz',role:'Staff'},eli:{id:'S-02',name:'Eli Ramos',role:'Staff'},
+ ben:{id:'C-102',name:'Ben Lim',role:'Customer'},ana:{id:'C-101',name:'Ana Reyes',role:'Customer'}};
+const STOCK_LIST_TIME='1 Dec 2026, 06:00';
+const REASONS=['Insufficient stock','Unavailable from vendor','Invalid order','No customer reply in 2 working days'];
+let repo, clock, ui;
+function seed(){
+ repo={products:{
+  'P-01':{name:'A4 bond paper (ream)',onHand:26,reserved:20},'P-02':{name:'Sticky notes (pad)',onHand:40,reserved:10},
+  'P-03':{name:'Paper clips (box)',onHand:30,reserved:5},'P-04':{name:'Black ballpen (box)',onHand:18,reserved:3},
+  'P-05':{name:'Stapler',onHand:5,reserved:1},'P-06':{name:'Correction tape',onHand:12,reserved:0},'P-07':{name:'Whiteboard marker (box)',onHand:45,reserved:5}},
+ orders:[
+  {ref:'ORD-2026-0001',cust:'ana',received:'30 Nov 2026, 09:10',status:'Received',lock:null,lines:[{p:'P-04',q:2},{p:'P-05',q:1},{p:'P-06',q:3}],hist:[['30 Nov 2026, 09:10','Ana Reyes','Received']]},
+  {ref:'ORD-2026-0002',cust:'ben',received:'30 Nov 2026, 10:25',status:'Received',lock:null,lines:[{p:'P-01',q:10},{p:'P-02',q:4},{p:'P-03',q:2}],hist:[['30 Nov 2026, 10:25','Ben Lim','Received']]},
+  {ref:'ORD-2026-0003',cust:'ana',received:'1 Dec 2026, 08:05',status:'Received',lock:null,lines:[{p:'P-07',q:6}],hist:[['1 Dec 2026, 08:05','Ana Reyes','Received']]},
+  {ref:'ORD-2026-0004',cust:'ben',received:'26 Nov 2026, 14:00',status:'Confirmed',lock:null,decidedBy:'eli',decidedAt:'27 Nov 2026, 09:40',lines:[{p:'P-06',q:2}],
+   hist:[['26 Nov 2026, 14:00','Ben Lim','Received'],['27 Nov 2026, 09:40','Eli Ramos','Confirmed']]}]};
+ clock=8*60+30; ui={user:'dana',view:'queue',ref:null,flash:null,custRef:null,rejectErr:false,find:null};
+}
+const now=()=>`1 Dec 2026, ${String(Math.floor(clock/60)).padStart(2,'0')}:${String(clock%60).padStart(2,'0')}`;
+const tick=()=>{clock+=1};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Processing Service: every rule is checked here, not in the screens ---------- */
+const svc={
+ isStaff:u=>USERS[u]&&USERS[u].role==='Staff',
+ find:ref=>repo.orders.find(o=>o.ref===ref),
+ checkLines(o){return o.lines.map((l,i)=>{const p=repo.products[l.p];const avail=p.onHand-p.reserved;
+   return {no:i+1,pid:l.p,name:p.name,req:l.q,onHand:p.onHand,reserved:p.reserved,avail,state:l.q<=avail?'Available':'Short'}})},
+ log(o,u,text){o.hist.push([now(),USERS[u].name,text])},
+ queue(u){if(!this.isStaff(u))return {ok:false,msg:'The work queue is for order staff only.'};
+   return {ok:true,open:repo.orders.filter(o=>o.status==='Received'||o.status==='Under review'),
+     waiting:repo.orders.filter(o=>o.status==='Awaiting customer'),decided:repo.orders.filter(o=>['Confirmed','Rejected','Cancelled'].includes(o.status))}},
+ open(ref,u){
+   if(!this.isStaff(u))return {ok:false,msg:'Not authorized: only order staff can review orders.'};
+   const o=this.find(ref); if(!o)return {ok:false,msg:'No order with that reference.'};
+   if(['Confirmed','Rejected','Cancelled','Awaiting customer'].includes(o.status))return {ok:true,o,readOnly:true};
+   if(o.lock&&o.lock!==u)return {ok:true,o,readOnly:true,lockedBy:o.lock};
+   tick(); o.lock=u; if(o.status==='Received'){o.status='Under review';this.log(o,u,'Under review (opened)')}
+   return {ok:true,o,readOnly:false}},
+ guard(ref,u){
+   if(!this.isStaff(u))return 'Not authorized: only order staff can decide orders.';
+   const o=this.find(ref); if(!o)return 'No order with that reference.';
+   if(['Confirmed','Rejected','Cancelled'].includes(o.status))return `Already ${o.status.toLowerCase()} on ${o.decidedAt} by ${USERS[o.decidedBy]?USERS[o.decidedBy].name:'the customer'}. The first outcome is kept.`;
+   if(o.status!=='Under review')return `This order is ${o.status.toLowerCase()}; it cannot be decided now.`;
+   if(o.lock!==u)return `In review by ${USERS[o.lock]?USERS[o.lock].name:'another staff member'}.`;
+   return null},
+ confirm(ref,u){
+   const g=this.guard(ref,u); if(g)return {ok:false,title:'Not saved',lines:[g]};
+   const o=this.find(ref); const chk=this.checkLines(o); const short=chk.filter(l=>l.state==='Short');
+   if(short.length)return {ok:false,code:'SHORT',title:`Not saved: ${short.length} line${short.length>1?'s are':' is'} short`,
+     lines:short.map(l=>`Line ${l.no}, ${l.name}: requested ${l.req}, available ${l.avail}.`),
+     next:'Send a shortage notice so the customer can reduce or remove the line, or reject the order with a reason.'};
+   tick(); chk.forEach(l=>{repo.products[l.pid].reserved+=l.req});
+   o.status='Confirmed'; o.decidedBy=u; o.decidedAt=now(); o.lock=null; this.log(o,u,'Confirmed');
+   return {ok:true,title:`Saved: ${o.ref} is Confirmed`,lines:chk.map(l=>`Reserved ${l.req} × ${l.name}`),next:`${USERS[o.cust].name} has been notified by email.`}},
+ reject(ref,u,reason){
+   const g=this.guard(ref,u); if(g)return {ok:false,title:'Not saved',lines:[g]};
+   if(!REASONS.includes(reason))return {ok:false,code:'REASON',title:'Not saved: choose a reason',lines:['Select a reason before rejecting this order.']};
+   tick(); const o=this.find(ref); o.status='Rejected'; o.reason=reason; o.decidedBy=u; o.decidedAt=now(); o.lock=null; this.log(o,u,`Rejected (${reason})`);
+   return {ok:true,title:`Saved: ${o.ref} is Rejected`,lines:[`Reason: ${reason}. Nothing was reserved.`],next:`${USERS[o.cust].name} has been notified by email.`}},
+ shortage(ref,u){
+   const g=this.guard(ref,u); if(g)return {ok:false,title:'Not sent',lines:[g]};
+   const o=this.find(ref); const short=this.checkLines(o).filter(l=>l.state==='Short');
+   if(!short.length)return {ok:false,title:'Not sent',lines:['No line is short, so there is nothing to ask the customer. Confirm the order instead.']};
+   tick(); o.status='Awaiting customer'; o.notice=short.map(l=>({no:l.no,name:l.name,req:l.req,avail:l.avail})); o.lock=null;
+   this.log(o,u,'Awaiting customer (shortage notice sent)');
+   return {ok:true,title:'Shortage notice sent',lines:short.map(l=>`Line ${l.no}, ${l.name}: requested ${l.req}, available ${l.avail}.`),
+     next:`${USERS[o.cust].name} will choose to reduce, remove the line, or cancel. Nothing was reserved. In this demo, switch Signed in as to ${USERS[o.cust].name} to answer.`}},
+ release(ref,u){const o=this.find(ref); if(o&&o.lock===u){o.lock=null}},
+ myOrders(u){return repo.orders.filter(o=>o.cust===u)},
+ custFind(ref,u){const o=this.find(ref); return o&&o.cust===u?o:null},   /* never reveals other customers' orders */
+ respond(ref,u,choice){
+   const o=this.custFind(ref,u); if(!o)return {ok:false,title:'Not saved',lines:['No order with that reference in your account.']};
+   if(o.status!=='Awaiting customer')return {ok:false,title:'Not saved',lines:[`This order is ${o.status.toLowerCase()}; there is nothing to answer.`]};
+   if(!['reduce','remove','cancel'].includes(choice))return {ok:false,code:'CHOICE',title:'Not saved: choose an option',lines:['Pick one of the three options, then select Send my answer.']};
+   tick();
+   if(choice==='cancel'){o.status='Cancelled';o.decidedAt=now();o.decidedBy=null;this.log(o,u,'Cancelled by customer');
+     return {ok:true,title:'Your order is cancelled',lines:['Nothing was reserved.']}}
+   o.notice.forEach(n=>{const line=o.lines[n.no-1]; if(choice==='reduce')line.q=n.avail; else line.q=0});
+   o.lines=o.lines.filter(l=>l.q>0);
+   if(!o.lines.length){o.status='Cancelled';o.decidedAt=now();o.decidedBy=null;this.log(o,u,'Cancelled (no lines left)');return {ok:true,title:'Your order is cancelled',lines:['No lines were left.']}}
+   o.status='Under review'; o.notice=null; this.log(o,u,choice==='reduce'?'Under review (customer reduced short line)':'Under review (customer removed short line)');
+   return {ok:true,title:'Answer sent',lines:[choice==='reduce'?'The short line now asks for the quantity available.':'The short line was removed.'],next:'Order staff will review your order again.'}}
+};
+
+/* ---------- Case Interface (screens) ---------- */
+const main=document.getElementById('main');
+const chip=s=>`<span class="chip ${s.split(' ')[0]}">${esc(s)}</span>`;
+function flashHTML(){const f=ui.flash; if(!f)return '';
+ return `<div class="msg ${f.ok?'success':'error'}" id="flash" tabindex="-1" role="${f.ok?'status':'alert'}"><h3>${esc(f.title)}</h3>
+ ${f.lines&&f.lines.length?`<ul>${f.lines.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}${f.next?`<p style="margin:8px 0 0">${esc(f.next)}</p>`:''}</div>`}
+function guide(){return `<details class="guide card"><summary>How to run this demo (for the instructor)</summary><ol>
+ <li>As <b>Dana Cruz (Order Staff)</b>, open <b>ORD-2026-0002</b> from the work queue and select <b>Confirm order</b>: it is blocked because A4 bond paper is short.</li>
+ <li>Select <b>Send shortage notice</b>. Then switch <i>Signed in as</i> to <b>Ben Lim (Customer)</b>, open the order, choose <b>Reduce to 6</b> and send.</li>
+ <li>Switch back to Dana, open ORD-2026-0002 again and select <b>Confirm order</b>: it is saved.</li>
+ <li>Switch to Ben to see the Confirmed result. Switch to <b>Ana Reyes</b> and search for ORD-2026-0002: it is not shown.</li>
+ <li>Optional: open an order as Dana, select <b>Back to work queue</b> without deciding, then switch to <b>Eli Ramos</b> and open the same order: it is read-only. Use <b>Reset demo</b> to start again.</li></ol></details>`}
+
+function render(){
+ const u=ui.user, role=USERS[u].role;
+ if(role==='Customer'&&ui.view!=='mine'){ if(ui.view==='queue'||ui.view==='review'){ui.flash=ui.flash||null} ui.view='mine'}
+ if(role==='Staff'&&ui.view==='mine')ui.view='queue';
+ if(ui.view==='queue')renderQueue(); else if(ui.view==='review')renderReview(); else renderMine();
+ const f=document.getElementById('flash'); if(f)f.focus();
+}
+function rowBtn(ref,label){return `<button type="button" data-open="${esc(ref)}" aria-label="${esc(label+' '+ref)}">${esc(label)}</button>`}
+function renderQueue(){
+ const r=svc.queue(ui.user); if(!r.ok){main.innerHTML=`<div class="msg error" role="alert"><h3>${esc(r.msg)}</h3></div>`;return}
+ const tr=o=>`<tr><td><b>${esc(o.ref)}</b></td><td>${esc(USERS[o.cust].name)}</td><td>${esc(o.received)}</td><td class="n">${o.lines.length}</td><td>${chip(o.status)}${o.lock?`<div class="small">In review by ${esc(USERS[o.lock].name)}</div>`:''}</td><td>${rowBtn(o.ref,'Open')}</td></tr>`;
+ main.innerHTML=`${guide()}<h2>Work queue</h2><p class="sub">Orders waiting for a decision, oldest first. Stock list updated ${esc(STOCK_LIST_TIME)}.</p>${flashHTML()}
+ <section class="card" aria-labelledby="q1"><h3 id="q1">To review (${r.open.length})</h3>${r.open.length?`<table class="stack"><thead><tr><th>Reference</th><th>Customer</th><th>Received</th><th class="n">Lines</th><th>Status</th><th><span class="small">Action</span></th></tr></thead><tbody>${r.open.map(tr).join('')}</tbody></table>`:'<p>No orders are waiting for review.</p>'}</section>
+ <section class="card" aria-labelledby="q2"><h3 id="q2">Waiting for customer (${r.waiting.length})</h3>${r.waiting.length?`<table class="stack"><thead><tr><th>Reference</th><th>Customer</th><th>Received</th><th class="n">Lines</th><th>Status</th><th><span class="small">Action</span></th></tr></thead><tbody>${r.waiting.map(tr).join('')}</tbody></table>`:'<p class="small">None.</p>'}</section>
+ <section class="card" aria-labelledby="q3"><h3 id="q3">Decided (${r.decided.length})</h3><table class="stack"><thead><tr><th>Reference</th><th>Customer</th><th>Received</th><th class="n">Lines</th><th>Status</th><th><span class="small">Action</span></th></tr></thead><tbody>${r.decided.map(tr).join('')}</tbody></table></section>`;
+}
+function renderReview(){
+ const r=svc.open(ui.ref,ui.user);   /* opening re-runs the role, state and lock checks */
+ if(!r.ok){main.innerHTML=`<div class="msg error" role="alert"><h3>${esc(r.msg)}</h3></div>`;return}
+ const o=r.o, chk=svc.checkLines(o), ro=r.readOnly, decided=['Confirmed','Rejected','Cancelled'].includes(o.status);
+ const banner=r.lockedBy?`<div class="msg info" role="status"><h3>In review by ${esc(USERS[r.lockedBy].name)}</h3><p style="margin:0">You can read this order, but you cannot change it until it is released or decided.</p></div>`
+  :decided?`<div class="msg info" role="status"><h3>${esc(o.status)} on ${esc(o.decidedAt)}${o.decidedBy?` by ${esc(USERS[o.decidedBy].name)}`:' by the customer'}</h3><p style="margin:0">This is the first outcome and it is final.${o.reason?` Reason: ${esc(o.reason)}.`:''}</p></div>`
+  :o.status==='Awaiting customer'?`<div class="msg info" role="status"><h3>Waiting for ${esc(USERS[o.cust].name)}</h3><p style="margin:0">A shortage notice was sent. Nothing is reserved. In this demo, switch <b>Signed in as</b> to ${esc(USERS[o.cust].name)} to answer it.</p></div>`:'';
+ main.innerHTML=`<p><button type="button" id="back">← Back to work queue</button></p>
+ <h2>${esc(o.ref)} ${chip(o.status)}</h2><p class="sub">Customer ${esc(USERS[o.cust].name)} · received ${esc(o.received)} · stock list ${esc(STOCK_LIST_TIME)}</p>
+ ${flashHTML()}${banner}
+ <div class="grid">
+ <section class="card" aria-labelledby="lh"><h3 id="lh">Line check</h3><p class="small" style="margin-top:-6px">Available = on hand − reserved, checked for every line.</p>
+ <div class="scroll"><table class="stack"><thead><tr><th class="n">Line</th><th>Product</th><th class="n">Requested</th><th class="n">On hand</th><th class="n">Reserved</th><th class="n">Available</th><th>Check</th></tr></thead><tbody>
+ ${chk.map(l=>`<tr class="${l.state==='Short'&&!decided?'short':''}"><td class="n">${l.no}</td><td>${esc(l.name)}</td><td class="n">${l.req}</td><td class="n">${l.onHand}</td><td class="n">${l.reserved}</td><td class="n">${l.avail}</td><td>${decided?'<span class="small">–</span>':l.state==='Available'?'<span class="line-ok">✓ Available</span>':`<span class="line-short">✖ Short by ${l.req-l.avail}</span>`}</td></tr>`).join('')}
+ </tbody></table></div></section>
+ <section class="card" aria-labelledby="dh"><h3 id="dh">Decision</h3>
+ <div class="actions" style="margin-bottom:14px"><button type="button" class="primary" id="confirm" ${ro?'disabled':''}>Confirm order</button>
+ <button type="button" id="shortage" ${ro?'disabled':''}>Send shortage notice</button></div>
+ <div class="field" style="margin-bottom:10px"><label for="reason">Reason for rejecting</label>
+ <select id="reason" ${ro?'disabled':''} aria-describedby="${ui.rejectErr?'reasonErr':''}" ${ui.rejectErr?'aria-invalid="true"':''}><option value="">Select a reason</option>${REASONS.map(x=>`<option>${esc(x)}</option>`).join('')}</select>
+ ${ui.rejectErr?'<span class="err" id="reasonErr">Select a reason before rejecting.</span>':''}</div>
+ <div class="actions"><button type="button" class="danger" id="reject" ${ro?'disabled':''}>Reject order</button>
+ ${!ro&&o.lock===ui.user?'<button type="button" id="release">Release without deciding</button>':''}</div></section></div>
+ <section class="card" aria-labelledby="hh"><h3 id="hh">Status history</h3><ul class="history">${o.hist.map(h=>`<li>${esc(h[0])} · ${esc(h[1])} · ${esc(h[2])}</li>`).join('')}</ul></section>`;
+}
+function renderMine(){
+ const list=svc.myOrders(ui.user); const sel=ui.custRef?svc.custFind(ui.custRef,ui.user):null;
+ let detail='';
+ if(sel){detail=`<section class="card" aria-labelledby="dd"><h3 id="dd">${esc(sel.ref)} ${chip(sel.status)}</h3>
+  <table class="stack"><thead><tr><th class="n">Line</th><th>Product</th><th class="n">Quantity</th></tr></thead><tbody>${sel.lines.map((l,i)=>`<tr><td class="n">${i+1}</td><td>${esc(repo.products[l.p].name)}</td><td class="n">${l.q}</td></tr>`).join('')}</tbody></table>
+  ${sel.status==='Confirmed'?`<p><b>Confirmed on ${esc(sel.decidedAt)}.</b> Every line above is reserved for you.</p>`:''}
+  ${sel.status==='Rejected'?`<p><b>Rejected on ${esc(sel.decidedAt)}.</b> Reason: ${esc(sel.reason)}.</p>`:''}
+  ${sel.status==='Awaiting customer'?`<div id="resp"><p><b>We could not supply every line.</b></p><ul>${sel.notice.map(n=>`<li>Line ${n.no}, ${esc(n.name)}: you asked for ${n.req}, we have ${n.avail}.</li>`).join('')}</ul>
+   <fieldset><legend>What should we do?</legend>
+   <div class="radio"><input type="radio" name="c" id="c1" value="reduce"><label for="c1">Reduce to ${sel.notice.map(n=>n.avail).join(', ')} and keep the rest of my order</label></div>
+   <div class="radio"><input type="radio" name="c" id="c2" value="remove"><label for="c2">Remove the short line and keep the rest</label></div>
+   <div class="radio"><input type="radio" name="c" id="c3" value="cancel"><label for="c3">Cancel the whole order</label></div></fieldset>
+   <button class="primary" type="button" id="sendAnswer">Send my answer</button></div>`:''}
+  <p class="small">History: ${sel.hist.map(h=>`${esc(h[2])} (${esc(h[0])})`).join(' → ')}</p></section>`}
+ main.innerHTML=`${guide()}<h2>My orders</h2><p class="sub">Signed in as ${esc(USERS[ui.user].name)}. You can see only your own orders.</p>${flashHTML()}
+ <section class="card" aria-labelledby="mo"><h3 id="mo">Your orders (${list.length})</h3><table class="stack"><thead><tr><th>Reference</th><th>Received</th><th>Status</th><th><span class="small">Action</span></th></tr></thead><tbody>
+ ${list.map(o=>`<tr><td><b>${esc(o.ref)}</b></td><td>${esc(o.received)}</td><td>${chip(o.status)}</td><td><button type="button" data-view="${esc(o.ref)}" aria-label="View ${esc(o.ref)}">View</button></td></tr>`).join('')}</tbody></table></section>
+ ${detail}
+ <section class="card" aria-labelledby="fo"><h3 id="fo">Find an order by reference</h3><div id="findf" class="actions"><div class="field"><label for="findr">Order reference</label><input type="text" id="findr" placeholder="ORD-2026-0000" autocomplete="off" value="${esc(ui.findText||'')}"></div><button type="button" id="findBtn">Find</button></div>
+ ${ui.find===false?'<p class="err" role="alert">No order with that reference in your account.</p>':''}</section>`;
+}
+/* ---------- events ---------- */
+main.addEventListener('click',e=>{
+ const b=e.target.closest('button'); if(!b)return;
+ if(b.dataset.open){ui.ref=b.dataset.open;ui.view='review';ui.flash=null;ui.rejectErr=false;render();return}
+ if(b.dataset.view){ui.custRef=b.dataset.view;ui.flash=null;ui.find=null;render();return}
+ if(b.id==='sendAnswer'){sendAnswer();return}
+ if(b.id==='findBtn'){doFind();return}
+ if(b.id==='back'){ui.view='queue';ui.flash=null;render();return}
+ if(b.id==='release'){svc.release(ui.ref,ui.user);ui.view='queue';ui.flash={ok:true,title:`${ui.ref} released`,lines:['Another staff member can now open it.']};render();return}
+ if(b.id==='confirm'){ui.rejectErr=false;ui.flash=svc.confirm(ui.ref,ui.user);render();return}
+ if(b.id==='shortage'){ui.rejectErr=false;ui.flash=svc.shortage(ui.ref,ui.user);render();return}
+ if(b.id==='reject'){const r=document.getElementById('reason').value;const res=svc.reject(ui.ref,ui.user,r);ui.rejectErr=res.code==='REASON';ui.flash=res;render();if(ui.rejectErr)document.getElementById('reason').focus();return}
+});
+function sendAnswer(){const c=(document.querySelector('#resp input[name=c]:checked')||{}).value;ui.flash=svc.respond(ui.custRef,ui.user,c);render()}
+function doFind(){const ref=document.getElementById('findr').value.trim().toUpperCase();ui.findText=ref;const o=svc.custFind(ref,ui.user);
+ if(o){ui.custRef=o.ref;ui.find=null}else{ui.find=false;ui.custRef=null} ui.flash=null;render(); if(ui.find===false)document.getElementById('findr').focus()}
+main.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='findr'){e.preventDefault();doFind()}});
+const who=document.getElementById('who');
+who.addEventListener('change',()=>{const prev=ui.user;ui.user=who.value;ui.flash=null;ui.custRef=null;ui.find=null;ui.findText='';ui.rejectErr=false;
+ ui.view=USERS[ui.user].role==='Staff'?'queue':'mine';render();main.focus()});
+document.getElementById('reset').addEventListener('click',()=>{seed();who.value='dana';render();main.focus()});
+seed(); render();
+}
+</script>
+</body>
+</html>
